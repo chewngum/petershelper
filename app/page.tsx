@@ -69,6 +69,7 @@ function Chat() {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
+  const taRef = useRef<HTMLTextAreaElement>(null);
 
   const load = () => api("chat").then(setMsgs);
   useEffect(() => {
@@ -77,6 +78,13 @@ function Chat() {
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [msgs, busy]);
+  // Auto-grow the input as it wraps, so multi-line messages stay visible.
+  useEffect(() => {
+    const el = taRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [input]);
 
   const send = async () => {
     const text = input.trim();
@@ -152,13 +160,21 @@ function Chat() {
         {busy && <div className="text-sm text-zinc-400">thinking…</div>}
         <div ref={endRef} />
       </div>
-      <div className="flex gap-2 pt-2">
-        <input
+      <div className="flex items-end gap-2 pt-2">
+        <textarea
+          ref={taRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && send()}
-          placeholder="Tell me what you need…"
-          className="flex-1 rounded-full border border-zinc-300 px-4 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
+          onKeyDown={(e) => {
+            // Enter sends; Shift+Enter inserts a newline for multi-line messages.
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              send();
+            }
+          }}
+          rows={1}
+          placeholder="Tell me what you need…  (Shift+Enter for a new line)"
+          className="flex-1 resize-none rounded-2xl border border-zinc-300 px-4 py-2 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900"
         />
         <button
           onClick={send}
