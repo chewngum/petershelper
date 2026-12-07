@@ -216,11 +216,17 @@ function Tasks() {
   const [rows, setRows] = useState<Row[]>([]);
   const [title, setTitle] = useState("");
   const [due, setDue] = useState("");
+  const [hideDone, setHideDone] = useState(false);
   const load = () => api("tasks").then(setRows);
   useEffect(() => {
     load();
   }, []);
   const today = todayStr();
+  const remaining = rows.filter((t) => !t.done).length;
+  const doneCount = rows.length - remaining;
+  // When hiding completed tasks, only drop the ones already done — keep every
+  // open task (the API already sorts open tasks ahead of done ones).
+  const visible = hideDone ? rows.filter((t) => !t.done) : rows;
   const add = async () => {
     if (!title.trim()) return;
     await api("tasks", "POST", { title: title.trim(), due: due || null });
@@ -256,8 +262,25 @@ function Tasks() {
       {rows.length === 0 && (
         <p className="text-sm text-zinc-400">No tasks yet. Add one above.</p>
       )}
+      {rows.length > 0 && (
+        <div className="mb-2 flex items-center justify-between text-xs text-zinc-400">
+          <span>
+            {remaining === 0
+              ? "All done 🎉"
+              : `${remaining} remaining${doneCount ? ` · ${doneCount} done` : ""}`}
+          </span>
+          {doneCount > 0 && (
+            <button
+              onClick={() => setHideDone((v) => !v)}
+              className="hover:text-zinc-600 dark:hover:text-zinc-200"
+            >
+              {hideDone ? "Show completed" : "Hide completed"}
+            </button>
+          )}
+        </div>
+      )}
       <ul className="space-y-1">
-        {rows.map((t) => {
+        {visible.map((t) => {
           const overdue = !t.done && !!t.due && String(t.due) < today;
           const dueToday = !t.done && !!t.due && String(t.due) === today;
           return (
