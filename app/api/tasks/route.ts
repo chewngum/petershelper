@@ -34,6 +34,17 @@ export async function PATCH(req: NextRequest) {
       args: [body.done ? 1 : 0, id],
     });
   }
+  if ("title" in body) {
+    // Rename a task. Ignore a blank title so the row is never left nameless;
+    // deleting a task is a separate, explicit action.
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    if (title) {
+      await db().execute({
+        sql: "UPDATE tasks SET title = ? WHERE id = ?",
+        args: [title, id],
+      });
+    }
+  }
   if ("due" in body) {
     const due =
       typeof body.due === "string" && body.due.trim() ? body.due.trim() : null;
