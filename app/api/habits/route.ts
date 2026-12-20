@@ -35,6 +35,26 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 }
 
+// Shift a YYYY-MM-DD habit day by whole days (parsed as UTC midnight).
+function shiftDay(day: string, delta: number): string {
+  const d = new Date(Date.parse(day));
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
+// The current streak: consecutive completed days ending today. If today isn't
+// checked off yet we count back from yesterday, so a live streak isn't shown as
+// broken just because the day's check-in is still pending.
+function currentStreak(days: Set<string>, today: string): number {
+  let cursor = days.has(today) ? today : shiftDay(today, -1);
+  let streak = 0;
+  while (days.has(cursor)) {
+    streak++;
+    cursor = shiftDay(cursor, -1);
+  }
+  return streak;
+}
+
 // Returns each habit with whether it's been checked off today, the number of
 // days completed, and the number of days since the habit was added.
 export async function GET() {
@@ -47,6 +67,7 @@ export async function GET() {
     const days = logs.rows
       .filter((l) => l.habit_id === h.id)
       .map((l) => String(l.day));
+    const daySet = new Set(days);
     // created_at is stored as "YYYY-MM-DD HH:MM:SS" in UTC.
     const createdDay = habitDay(
       new Date(String(h.created_at).replace(" ", "T") + "Z"),
@@ -54,9 +75,10 @@ export async function GET() {
     const totalDays = Math.max(1, daysBetween(createdDay, today) + 1);
     return {
       ...h,
-      doneToday: days.includes(today),
+      doneToday: daySet.has(today),
       done: days.length,
       totalDays,
+      streak: currentStreak(daySet, today),
     };
   });
   return NextResponse.json(rows);
