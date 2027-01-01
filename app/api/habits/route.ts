@@ -35,6 +35,28 @@ function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 }
 
+// The YYYY-MM-DD habit day `n` days before the given one.
+function dayBefore(day: string, n = 1): string {
+  return new Date(Date.parse(day) - n * 86_400_000).toISOString().slice(0, 10);
+}
+
+// Current run of consecutive completed habit days, counting back from today.
+// A streak stays "alive" if yesterday is done but today isn't yet, so we anchor
+// on today when it's done, otherwise on yesterday.
+function currentStreak(completed: Set<string>, today: string): number {
+  let anchor = completed.has(today)
+    ? today
+    : completed.has(dayBefore(today))
+      ? dayBefore(today)
+      : null;
+  let streak = 0;
+  while (anchor && completed.has(anchor)) {
+    streak++;
+    anchor = dayBefore(anchor);
+  }
+  return streak;
+}
+
 // Returns each habit with whether it's been checked off today, the number of
 // days completed, and the number of days since the habit was added.
 export async function GET() {
@@ -57,6 +79,7 @@ export async function GET() {
       doneToday: days.includes(today),
       done: days.length,
       totalDays,
+      streak: currentStreak(new Set(days), today),
     };
   });
   return NextResponse.json(rows);
